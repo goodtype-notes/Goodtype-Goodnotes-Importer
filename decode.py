@@ -25,6 +25,27 @@ NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 ET.register_namespace("", SVG_NS)
 
 
+def editable_brush_points(stroke):
+    # GN6 stores a pair of pressure-bearing samples per painted segment.
+    # The parser can return only the first point group for other outline types.
+    points = stroke.points
+    if (stroke.tpl_format != "vA(v)A(u)A(u)A(v)A(v)A(u)A(u)A(u)A(u)A(v)"
+            or not stroke.native_cgpaths or len(points) != 2 * len(stroke.native_cgpaths)
+            or stroke.outline_polygons or stroke.ribbon_path):
+        return None
+    # The samples start inside the first segment. Recover its round starting
+    # cap when the other cap coincides with the first segment's end sample.
+    arcs = [args for op, args in stroke.native_cgpaths[0] if op == "A"]
+    if len(arcs) == 2:
+        end = points[1]
+        arcs.sort(key=lambda a: math.hypot(a[0] - end.x, a[1] - end.y))
+        if math.hypot(arcs[0][0] - end.x, arcs[0][1] - end.y) < 0.01:
+            x, y, radius = arcs[1][:3]
+            if radius > 0:
+                return (replace(points[0], x=x, y=y, pressure=radius), *points)
+    return points
+
+
 def path_commands(data):
     """Only the absolute commands emitted by the pinned renderer, with bounded numbers."""
     tokens = re.findall(r"[MLCQAZ]|" + NUMBER, data)
@@ -584,11 +605,18 @@ def decode(source, output):
             if s.dash_pattern:
                 artwork(render(strokes=[s]), "dashed ink")
                 continue
-            if s.native_cgpaths or s.outline_polygons or s.ribbon_path:
+            brush = editable_brush_points(s)
+            if brush is None and (s.native_cgpaths or s.outline_polygons or s.ribbon_path):
                 artwork(render(strokes=[s]), "native outline ink")
                 continue
-            radii = [pt.pressure*SCALE for pt in s.points]
+            points = brush or s.points
+            radii = [pt.pressure*SCALE for pt in points]
             widths = [2*r if r > 0 else s.width*SCALE for r in radii]
+            # Goodtype pressure bottoms out at one quarter nominal width.
+            # Permit up to 2% rounding at the thinnest part of a GN6 brush.
+            if brush and max(widths) <= 4.08 * min(widths):
+                minimum = max(widths) / 4
+                widths = [max(w, minimum) for w in widths]
             if not widths or min(widths) <= 0 or max(widths) > 4*min(widths):
                 artwork(render(strokes=[s]), "ink width outside native pressure range")
                 continue
@@ -599,7 +627,7 @@ def decode(source, output):
                         "highlighter": s.is_highlighter, "pressure": pressure,
                         "z": next_z(),
                         "points": [[pt.x*SCALE, pt.y*SCALE, (w/nominal-.25)/.75 if pressure else 1]
-                                   for pt, w in zip(s.points, widths)]})
+                                   for pt, w in zip(points, widths)]})
         flush_artwork()
         for shape in p.shapes:
             svg = render(shapes=[shape])
