@@ -196,7 +196,7 @@ dependencies = [
 
 [[package]]
 name = "goodtype-goodnotes-import"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base64",
  "goodtype-core",

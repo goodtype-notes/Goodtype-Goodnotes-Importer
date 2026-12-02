@@ -1,3 +1,7 @@
+Editable Goodnotes 6 handwriting (0.1.4).
+
+Reimport a notebook to recover individually editable, pressure-sensitive strokes from supported Goodnotes 6 brush outlines. Unsupported outlines retain their vector artwork fallback.
+
 Editable shapes and smaller vector fallback objects (0.1.1).
 
 - Converts supported shapes to ordinary editable Goodtype lines, rectangles, ellipses and splines.

@@ -29,6 +29,20 @@ def zipped(entries):
     return zipfile.ZipFile(stream)
 
 
+class BrushTests(unittest.TestCase):
+    def test_round_cap_and_complete_centerline(self):
+        from types import SimpleNamespace
+        from goodnotes_re.stroke import StrokePoint
+        points = (StrokePoint(4, 2, 1), StrokePoint(8, 2, 1))
+        segment = (("A", (8, 2, 1)), ("A", (1, 2, 0.75)))
+        stroke = SimpleNamespace(points=points, native_cgpaths=(segment,),
+                                 tpl_format="vA(v)A(u)A(u)A(v)A(v)A(u)A(u)A(u)A(u)A(v)",
+                                 outline_polygons=(), ribbon_path=None)
+        self.assertEqual(decode.editable_brush_points(stroke), (StrokePoint(1, 2, 0.75), *points))
+        stroke.native_cgpaths = (segment, segment)
+        self.assertIsNone(decode.editable_brush_points(stroke))
+
+
 class ArchiveTests(unittest.TestCase):
     def test_unsafe_paths_and_links(self):
         for name in ("../a", "/a", "C:/a", "a\\b", "a/./b", "a//b", "a:stream", "a\x00hidden"):

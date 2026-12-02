@@ -67,3 +67,5 @@ future app installation boundary. [Development and releases](./RELEASING.md) exp
 Apache License 2.0 — see [LICENSE](./LICENSE). The decoder is MIT-licensed; pypdf is BSD-licensed.
 [THIRD_PARTY.md](./THIRD_PARTY.md) records the pinned components. Release bundles include their
 licenses and the Python runtime license. This project is not affiliated with Goodnotes.
+
+Goodnotes 6 brush strokes with complete paired centerline samples import as individually editable pressure-sensitive ink. The original brush silhouette can differ slightly when rendered by Goodtype. Unsupported outlines retain the vector artwork fallback.
