@@ -238,6 +238,21 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual([[name for name, _ in group] for group in groups], [["first"], ["middle"], ["last"]])
 
 
+class ErasedTextTests(unittest.TestCase):
+    def test_erased_text_box_is_dropped_and_live_records_kept(self):
+        from goodnotes_re.wire import decode_message, try_decode_message
+        erased, live = "44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555"
+        def element(uuid, flag):
+            return decode_message(field(1, uuid) + varint(3*8) + varint(flag))
+        def text(uuid):
+            return decode_message(field(21, field(1, uuid) + field(32, b"\x0a\x00")))
+        def stroke(uuid):  # erased non-text payloads stay with the upstream parser
+            return decode_message(field(21, field(1, uuid) + field(5, b"\x0a\x00")))
+        records = (element(erased, 1), text(erased), stroke(erased), element(live, 0), text(live))
+        kept = decode.without_erased_text(records, try_decode_message)
+        self.assertEqual(kept, tuple(r for r in records if r is not records[1]))
+
+
 class PipelineTests(unittest.TestCase):
     def command(self, source, destination):
         binary = TOOL / "target/debug" / ("goodtype-goodnotes-import.exe" if sys.platform == "win32" else "goodtype-goodnotes-import")

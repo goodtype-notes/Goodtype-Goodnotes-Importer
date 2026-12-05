@@ -421,6 +421,27 @@ def inventory(source, output):
     (output / "inventory.json").write_text(json.dumps(items), encoding="utf8")
 
 
+def without_erased_text(records, decode_message):
+    """Drop the rich-text payload (field 32) of text boxes Goodnotes marks erased (field 3 == 1 on
+    the element's record), as it does for strokes and images. The upstream parser does not check
+    the flag for text, so deleted boxes would otherwise reappear."""
+    erased = set()
+    for record in records:
+        uuid, flag = record.by_number(1), record.by_number(3)
+        if uuid and isinstance(uuid[0].value, bytes) and flag and flag[0].value == 1:
+            erased.add(uuid[0].value)
+    live = []
+    for record in records:
+        payload = record.by_number(21)
+        inner = decode_message(payload[0].value) if payload and isinstance(payload[0].value, bytes) else None
+        uuid = inner.by_number(1) if inner else ()
+        if (uuid and isinstance(uuid[0].value, bytes) and uuid[0].value in erased
+                and inner.by_number(32)):
+            continue
+        live.append(record)
+    return tuple(live)
+
+
 def check_installation():
     from importlib.metadata import distribution, version
     installed = json.loads(distribution("goodnotes-document-parser").read_text("direct_url.json") or "{}")
@@ -435,6 +456,7 @@ def decode(source, output):
     import goodnotes_re.archive as archive_module
     import goodnotes_re.page as page_module
     import goodnotes_re.stroke as stroke_module
+    from goodnotes_re.wire import try_decode_message
     from pypdf import PdfReader
 
     output.mkdir()
@@ -498,6 +520,7 @@ def decode(source, output):
 
     def page(*args, **kwargs):
         current.clear()
+        kwargs["records"] = without_erased_text(kwargs["records"], try_decode_message)
         p = original_page(*args, **kwargs)
         if len(p.strokes) > 20_000 or sum(len(s.points) for s in p.strokes) > 750_000:
             raise ValueError("page exceeds Goodtype ink limits")
@@ -659,7 +682,8 @@ def decode(source, output):
     with GoodNotesDocument.open(source) as doc:
         checked_members(doc._archive)
         schema = doc.read("schema.pb").hex()
-        if schema not in ("0818", "081f"):
+        # 0823 (2026): verified against a Goodnotes PDF export of the same notebook.
+        if schema not in ("0818", "081f", "0823"):
             raise ValueError(f"untested Goodnotes schema: {schema}")
         for required in ("index.notes.pb", "index.events.pb", "index.attachments.pb"):
             if required not in doc.member_names():
