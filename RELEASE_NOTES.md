@@ -1,3 +1,9 @@
+Newer Goodnotes files and deleted text boxes (0.1.5).
+
+- Reads notebooks saved with Goodnotes file schema 0823, checked against a Goodnotes PDF export.
+- Text boxes deleted in Goodnotes stay deleted; they no longer block the import.
+- A failed import names the decoder's reason instead of only its exit code.
+
 Editable Goodnotes 6 handwriting (0.1.4).
 
 Reimport a notebook to recover individually editable, pressure-sensitive strokes from supported Goodnotes 6 brush outlines. Unsupported outlines retain their vector artwork fallback.

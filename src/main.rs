@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     env, fs,
+    io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -268,8 +269,23 @@ fn decoder(runtime: &runtime::Runtime, mode: &str, source: &Path, output: &Path)
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
+        .stderr(Stdio::piped())
         .spawn()?;
+    // Forward the decoder's stderr unchanged and keep its own error line for the import report.
+    let stderr = child.stderr.take().ok_or("decoder stderr unavailable")?;
+    let reason = thread::spawn(move || {
+        let mut reason = None;
+        for line in BufReader::new(stderr)
+            .lines()
+            .map_while(std::io::Result::ok)
+        {
+            eprintln!("{line}");
+            if let Some(message) = line.strip_prefix("Goodnotes decoder: ") {
+                reason = Some(message.chars().take(300).collect::<String>());
+            }
+        }
+        reason
+    });
     let _limit = match process_limit::ProcessLimit::attach(&child) {
         Ok(limit) => limit,
         Err(error) => {
@@ -281,11 +297,15 @@ fn decoder(runtime: &runtime::Runtime, mode: &str, source: &Path, output: &Path)
     let started = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
-            return if status.success() {
-                Ok(())
-            } else {
-                Err(format!("decoder failed ({status}); notebook was not published").into())
-            };
+            if status.success() {
+                return Ok(());
+            }
+            let detail = reason
+                .join()
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| status.to_string());
+            return Err(format!("decoder failed ({detail}); notebook was not published").into());
         }
         if started.elapsed() > Duration::from_secs(300) {
             child.kill()?;
