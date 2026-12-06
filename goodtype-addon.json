@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "id": "goodnotes",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "apiVersion": "goodtype-api 0.1",
   "target": "x86_64-pc-windows-msvc",
   "entrypoint": "goodtype-goodnotes-import.exe",

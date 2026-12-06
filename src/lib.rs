@@ -181,7 +181,7 @@ pub fn convert(
     let decoded: Decoded = read_json(&decoded_root.join("decoded.json"), MIB)?;
     if decoded.version != 2
         || decoded.decoder != DECODER_PIN
-        || !matches!(decoded.schema.as_str(), "0818" | "081f")
+        || !matches!(decoded.schema.as_str(), "0818" | "081f" | "0823")
         || decoded.pages.is_empty()
         || decoded.pages.len() > 2000
     {
